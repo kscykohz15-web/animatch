@@ -19,6 +19,7 @@ u"""本人の添削（紹介の型 9節）を、台本ぜんぶに機械でか�
   ⑦ 段落が109本か（導入4＋作品20×5＋締め5）
   ⑧ 強調の星印・キリル文字が混ざっていないか
   ⑫ 「主人公の高校生、」と書いていないか（「高校生の主人公、」に。本人の指定・2026-11-21）
+  ⑬ 作品の締めの結びが同じ形にかたよっていないか（知らせだけ。本人の OK・2026-11-30・手本から学ぶ.txt）
 """
 import glob
 import io
@@ -248,6 +249,26 @@ def miru(path):
     for m4 in re.finditer(u"主人公の(高校生|中学生|小学生|大学生)、", t):
         warui.append(u"「主人公の%s、」は「%sの主人公、」に（本人の指定・2026-11-21）: …%s"
                      % (m4.group(1), m4.group(1), t[max(0, m4.start() - 12):m4.end() + 6].replace(u"\n", u"")))
+
+    # ⑬ 締めの結び（本人の OK・2026-11-30・メモリ 135節）
+    #   手本の2人はどちらも締めを毎回同じ形にしない。ラブコメ20選は「〜方には特におすすめの作品です」を
+    #   15作品で使っていた。書き直しで 5作品に減らし、本人の昔の言い回し（騙されたと思って・幸いです 等）を
+    #   使い分けた。同じ結びが 6作品以上なら知らせる（落とさない。まだ前の書き方の回があるため）
+    if nijussen:
+        musubi = {}
+        for i, g in enumerate(d):
+            if not re.search(u"^(?:%s)、" % TS2, g):
+                continue
+            made = min([j for j in tsugi2 if j > i] or [len(d)])
+            shime = d[made - 1].rstrip(u"。")
+            ki = re.split(u"、", shime)[-1]
+            ki = re.sub(u"^.*?(には|は|にこそ|も)", u"", ki) or ki
+            musubi.setdefault(ki[-12:], []).append(i)
+        for ki, ii in sorted(musubi.items(), key=lambda kv: -len(kv[1])):
+            if len(ii) >= 6:
+                chui_shaku.append(u"締めの結び「…%s」が %d作品で同じです。本人の言い回しを使い分けて"
+                                  u"（騙されたと思って／後半まで見ていただけたら幸いです 等・紹介の型 3節）"
+                                  % (ki, len(ii)))
 
     # ⑧ 混ざりもの
     if u"**" in t:
