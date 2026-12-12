@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>みんなの予定表</title>
+<meta name="claude:search" content="家族や友だち、チームで使える共有の予定表アプリ。月のカレンダーで日付を選んで予定を追加・編集・削除でき、追加した予定はリンクを開いた全員に同じように表示されます。メンバーごとに色分けされ、名前で絞り込んだり予定を検索したりできます。共有カレンダー、スケジュール帳、グループ予定管理のようなツールです。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16110f);--ink:light-dark(#2a1a14,#f6ece6);--sub:light-dark(#7a6158,#bfa89e);
+--band:light-dark(#ff6b4a,#c8452a);--bandink:#fff;--soft:light-dark(#fff1ec,#2a1c17);--line:light-dark(#f0ddd5,#3a2a24);
+--card:light-dark(#ffffff,#1f1714);--acc:light-dark(#1f6feb,#7fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Zen Maru Gothic","Zen Kaku Gothic New",sans-serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--soft);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.day:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);width:100%}
+header{background:var(--band);color:var(--bandink)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:18px 0 14px}
+.top h1{font-size:clamp(26px,5vw,40px);margin-right:auto}
+.status{font-size:13px;background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px}
+.nav{display:flex;align-items:center;gap:8px;padding-bottom:16px;flex-wrap:wrap}
+.nav h2{font-size:clamp(24px,4.5vw,36px);margin-right:auto;font-weight:900}
+.nav button{background:rgba(255,255,255,.22);color:#fff}
+.nav button.plus{background:#fff;color:var(--band)}
+.notice{background:var(--soft);border-bottom:1px solid var(--line);font-size:15px}
+.notice div{padding:12px 16px;max-width:1240px;margin:0 auto}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 0}
+.tools input{max-width:260px}
+.chip{min-height:36px;padding:0 12px;border-radius:99px;display:inline-flex;align-items:center;gap:6px;font-size:14px;border:1.5px solid var(--line);background:var(--card)}
+.chip[aria-pressed=false]{opacity:.45}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding-bottom:40px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1.5px solid var(--line);border-left:1.5px solid var(--line)}
+.wd{font-size:13px;font-weight:700;text-align:center;padding:6px 0;border-right:1.5px solid var(--line);border-bottom:1.5px solid var(--line);color:var(--sub)}
+.wd:first-child,.day.sun .n{color:#e5484d}.wd:nth-child(7),.day.sat .n{color:var(--acc)}
+.day{min-height:clamp(64px,13vw,118px);border-right:1.5px solid var(--line);border-bottom:1.5px solid var(--line);padding:4px;cursor:pointer;background:var(--card);display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.day.out{background:var(--soft);opacity:.55}
+.day.sel{box-shadow:inset 0 0 0 3px var(--band)}
+.n{font-size:13px;font-weight:700;width:26px;height:26px;display:grid;place-items:center;border-radius:50%}
+.day.today .n{background:var(--band);color:#fff!important}
+.ev{font-size:12px;line-height:1.3;padding:2px 5px;border-radius:6px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{font-size:12px;color:var(--sub)}
+@media(max-width:560px){.ev{font-size:0;height:6px;padding:0}.day{min-height:58px}}
+aside{display:flex;flex-direction:column;gap:20px}
+.panel{background:var(--soft);border-radius:18px;padding:16px}
+.panel h2{font-size:20px;margin-bottom:10px}
+.item{display:flex;gap:10px;align-items:flex-start;background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px;cursor:pointer;border:0;width:100%;text-align:left;min-height:44px;font-weight:400}
+.item .bar{width:5px;align-self:stretch;border-radius:3px;flex:none}
+.item b{display:block}.item small{color:var(--sub);font-size:13px}
+.empty{color:var(--sub);font-size:14px;margin:6px 0 0}
+dialog{border:0;border-radius:20px;padding:0;width:min(480px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(20,10,5,.45)}
+form{padding:20px;display:grid;gap:12px}
+form h2{font-size:24px}
+label{display:grid;gap:4px;font-size:14px;font-weight:700}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.primary{background:var(--band);color:#fff}
+.danger{background:transparent;color:#e5484d;margin-right:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:14px;display:none;align-items:center;gap:10px;z-index:9}
+.toast button{background:transparent;color:inherit;text-decoration:underline}
+.sample{font-size:13px;color:var(--sub)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top"><h1>みんなの予定表</h1><span class="status" id="status">接続中…</span></div>
+    <div class="nav">
+      <h2 id="month"></h2>
+      <button id="prev" aria-label="前の月">‹</button>
+      <button id="today">今日</button>
+      <button id="next" aria-label="次の月">›</button>
+      <button id="add" class="plus">＋ 予定を追加</button>
+    </div>
+  </div>
+</header>
+<div class="notice" id="notice" hidden><div id="noticeText"></div></div>
+<div class="wrap">
+  <div class="tools">
+    <input id="q" type="search" placeholder="予定を検索" aria-label="予定を検索">
+    <div id="chips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+  </div>
+  <main>
+    <section>
+      <div class="grid" id="grid"></div>
+    </section>
+    <aside>
+      <div class="panel"><h2 id="dayTitle"></h2><div id="dayList"></div>
+        <button id="addDay" style="margin-top:12px;width:100%">＋ この日に追加</button></div>
+      <div class="panel"><h2>これからの予定</h2><div id="upList"></div></div>
+    </aside>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <form id="form">
+    <h2 id="fTitle">予定を追加</h2>
+    <label>タイトル<input id="fName" required maxlength="80" placeholder="例：買い物、会議、歯医者"></label>
+    <label>日付<input id="fDate" type="date" required></label>
+    <div class="row">
+      <label>開始<input id="fStart" type="time"></label>
+      <label>終了<input id="fEnd" type="time"></label>
+    </div>
+    <label>だれの予定<input id="fWho" list="whoList" maxlength="30" placeholder="名前（例：ママ、田中）"></label>
+    <datalist id="whoList"></datalist>
+    <label>メモ<textarea id="fMemo" rows="3" maxlength="500"></textarea></label>
+    <div class="btns">
+      <button type="button" class="danger" id="fDel" hidden>削除</button>
+      <button type="button" id="fCancel">キャンセル</button>
+      <button type="submit" class="primary">保存</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="undo">元に戻す</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const WD=['日','月','火','水','木','金','土'];
+const COLORS=['#ff6b4a','#1f6feb','#2da44e','#a371f7','#d4a017','#e5484d','#0fa3b1','#bf5af2'];
+const colorOf=w=>{if(!w)return '#8a776f';let h=0;for(const c of w)h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
+
+let events=[],db=null,view=new Date(),sel=ymd(new Date()),hidden=new Set(),editing=null,lastDeleted=null;
+view.setDate(1);
+try{hidden=new Set(JSON.parse(localStorage.getItem('cal-hidden')||'[]'))}catch(e){}
+
+const visible=()=>{const q=$('q').value.trim().toLowerCase();return events.filter(e=>!hidden.has(e.who||'')&&(!q||(e.title+' '+(e.who||'')+' '+(e.memo||'')).toLowerCase().includes(q)))};
+const sortEv=(a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||''));
+const timeTxt=e=>e.start?(e.start+(e.end?'〜'+e.end:'')):'終日';
+
+function itemHTML(e,withDate){
+  const d=parse(e.date);
+  return `<button class="item" data-id="${esc(e.id)}"><span class="bar" style="background:${colorOf(e.who)}"></span><span><b>${esc(e.title)}</b><small>${withDate?esc((d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+') '):''}${esc(timeTxt(e))}${e.who?' ・ '+esc(e.who):''}</small>${e.memo?`<small style="display:block">${esc(e.memo)}</small>`:''}</span></button>`;
+}
+
+function render(){
+  const y=view.getFullYear(),m=view.getMonth();
+  $('month').textContent=y+'年'+(m+1)+'月';
+  const start=new Date(y,m,1-new Date(y,m,1).getDay());
+  const vis=visible(),byDay={};
+  for(const e of vis)(byDay[e.date]=byDay[e.date]||[]).push(e);
+  const today=ymd(new Date());
+  let h=WD.map(w=>`<div class="wd">${w}</div>`).join('');
+  for(let i=0;i<42;i++){
+    const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=ymd(d);
+    if(i===35&&d.getMonth()!==m)break;
+    const list=(byDay[k]||[]).sort(sortEv);
+    const cls=['day',d.getMonth()!==m&&'out',k===today&&'today',k===sel&&'sel',d.getDay()===0&&'sun',d.getDay()===6&&'sat'].filter(Boolean).join(' ');
+    h+=`<div class="${cls}" tabindex="0" role="button" data-d="${k}" aria-label="${d.getMonth()+1}月${d.getDate()}日 予定${list.length}件"><span class="n">${d.getDate()}</span>${list.slice(0,3).map(e=>`<span class="ev" style="background:${colorOf(e.who)}">${esc((e.start?e.start+' ':'')+e.title)}</span>`).join('')}${list.length>3?`<span class="more">ほか${list.length-3}件</span>`:''}</div>`;
+  }
+  $('grid').innerHTML=h;
+  const sd=parse(sel);
+  $('dayTitle').textContent=(sd.getMonth()+1)+'月'+sd.getDate()+'日('+WD[sd.getDay()]+')';
+  const dl=(byDay[sel]||[]).sort(sortEv);
+  $('dayList').innerHTML=dl.length?dl.map(e=>itemHTML(e,false)).join(''):'<p class="empty">予定はありません</p>';
+  const up=vis.filter(e=>e.date>=today).sort(sortEv).slice(0,8);
+  $('upList').innerHTML=up.length?up.map(e=>itemHTML(e,true)).join(''):'<p class="empty">予定はまだありません</p>';
+  const people=[...new Set(events.map(e=>e.who||''))].sort();
+  $('chips').innerHTML=people.map(p=>`<button class="chip" data-p="${esc(p)}" aria-pressed="${!hidden.has(p)}"><span class="dot" style="background:${colorOf(p)}"></span>${esc(p||'名前なし')}</button>`).join('');
+  $('whoList').innerHTML=people.filter(Boolean).map(p=>`<option value="${esc(p)}">`).join('');
+}
+
+function openForm(e,date){
+  editing=e||null;
+  $('fTitle').textContent=e?'予定を編集':'予定を追加';
+  $('fName').value=e?.title||'';$('fDate').value=e?.date||date||sel;
+  $('fStart').value=e?.start||'';$('fEnd').value=e?.end||'';
+  let who=e?.who;if(who==null){try{who=localStorage.getItem('cal-who')||''}catch(x){who=''}}
+  $('fWho').value=who;$('fMemo').value=e?.memo||'';
+  $('fDel').hidden=!e;
+  $('dlg').showModal();$('fName').focus();
+}
+
+function toast(msg,undo){
+  $('toastMsg').textContent=msg;$('undo').style.display=undo?'':'none';
+  $('toast').style.display='flex';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',5000);
+}
+function notice(t){$('notice').hidden=!t;$('noticeText').textContent=t||''}
+
+async function save(e){
+  if(!db){toast('保存できません（サインインが必要です）');return false}
+  try{const{id,...data}=e;await db.doc('events/'+id).set(data);return true}
+  catch(x){toast('保存できませんでした。編集の権限がない可能性があります');return false}
+}
+async function remove(e){
+  if(!db)return;
+  try{await db.doc('events/'+e.id).delete();lastDeleted=e;toast('「'+e.title+'」を削除しました',true)}
+  catch(x){toast('削除できませんでした')}
+}
+
+$('form').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const e={id:editing?.id||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
+    title:$('fName').value.trim(),date:$('fDate').value,start:$('fStart').value,end:$('fEnd').value,
+    who:$('fWho').value.trim(),memo:$('fMemo').value.trim(),updated:Date.now()};
+  if(!e.title||!e.date)return;
+  try{localStorage.setItem('cal-who',e.who)}catch(x){}
+  if(await save(e)){$('dlg').close();sel=e.date;const d=parse(e.date);view=new Date(d.getFullYear(),d.getMonth(),1);
+    const i=events.findIndex(x=>x.id===e.id);if(i>=0)events[i]=e;else events.push(e);render();toast('保存しました')}
+});
+$('fCancel').onclick=()=>$('dlg').close();
+$('fDel').onclick=()=>{const e=editing;$('dlg').close();if(e)remove(e)};
+$('undo').onclick=async()=>{if(lastDeleted&&await save(lastDeleted)){toast('元に戻しました');lastDeleted=null}};
+$('prev').onclick=()=>{view.setMonth(view.getMonth()-1);render()};
+$('next').onclick=()=>{view.setMonth(view.getMonth()+1);render()};
+$('today').onclick=()=>{const t=new Date();view=new Date(t.getFullYear(),t.getMonth(),1);sel=ymd(t);render()};
+$('add').onclick=()=>openForm(null,sel);
+$('addDay').onclick=()=>openForm(null,sel);
+$('q').oninput=render;
+const pick=t=>{const d=t.closest('.day');if(d){sel=d.dataset.d;render();return true}};
+$('grid').addEventListener('click',ev=>pick(ev.target));
+$('grid').addEventListener('dblclick',ev=>{const d=ev.target.closest('.day');if(d)openForm(null,d.dataset.d)});
+$('grid').addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();const d=ev.target.closest('.day');if(d){sel=d.dataset.d;render();openForm(null,sel)}}});
+document.querySelector('aside').addEventListener('click',ev=>{const b=ev.target.closest('.item');if(b){const e=events.find(x=>x.id===b.dataset.id);if(e)openForm(e)}});
+$('chips').addEventListener('click',ev=>{const c=ev.target.closest('.chip');if(!c)return;const p=c.dataset.p;hidden.has(p)?hidden.delete(p):hidden.add(p);try{localStorage.setItem('cal-hidden',JSON.stringify([...hidden]))}catch(x){}render()});
+document.addEventListener('keydown',ev=>{if(ev.target.matches('input,textarea')||$('dlg').open)return;if(ev.key==='ArrowLeft')$('prev').click();if(ev.key==='ArrowRight')$('next').click()});
+
+render();
+
+(async()=>{
+  const timer=setTimeout(()=>{$('status').textContent='接続に時間がかかっています';},10000);
+  try{db=await window.claude?.use('db')}catch(x){db=null}
+  if(!db){clearTimeout(timer);$('status').textContent='オフライン';
+    notice('予定を見たり書き込んだりするには、Claude（無料アカウントで可）にサインインしてからこのページを開いてください。');return}
+  db.collection('events').onSnapshot(snap=>{
+    clearTimeout(timer);
+    events=snap.docs.map(d=>({...d.data(),id:d.id}));
+    $('status').textContent='みんなと同期中';notice('');render();
+  },err=>{clearTimeout(timer);$('status').textContent='読み込めません';notice('予定を読み込めませんでした。ページを開き直してみてください。')});
+})();
+}
+</script>
+</body>
+</html>
