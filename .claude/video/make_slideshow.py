@@ -925,6 +925,16 @@ MITAME_KITEI = {
     u"動きの拡大の上限": 1.45,
     # オープニングから本編へのつなぎ（2026-11-18・本人の指定）。白 / 黒 / なし と片側の秒数
     u"オープニングのつなぎ": u"白", u"オープニングのつなぎの秒数": 0.5,
+    # 字幕の色分け（2026-12-29・本人の指定）。基本は白のまま、必要な言葉だけ色を変える。
+    # フォント・文字の大きさ・折り返しは変えない（色の印を入れるのは折り返したあと）
+    u"字幕の色分け": u"はい",
+    u"色分けの名前の色": u"FFF36B",
+    u"色分けの可愛いの色": u"FFA8D8",
+    u"色分けの可愛いの言葉": u"ニヤニヤ|にやけて|にやけが|ニヤけて|頬がゆるみ|照れくさく|キュン|甘酸っぱい|甘酸っぱさ|ドキッと|微笑ましく|微笑ましい",
+    u"色分けの驚きの色": u"FF8A80",
+    u"色分けの驚きの言葉": u"いきなり|まさか|衝撃|最悪|突然|驚愕",
+    u"色分けの切ないの色": u"9FD8FF",
+    u"色分けの切ないの言葉": u"切なさ|切ない|切なく|涙|泣ける|泣いて|泣かせ",
 }
 
 
@@ -1035,6 +1045,102 @@ def chapter_spans(cues, chaps, total):
 
 def _esc(t):
     return t.replace(u"\\", u"").replace(u"{", u"(").replace(u"}", u")")
+
+
+# ■ 字幕の色分け（2026-12-29・本人の指定）
+#
+#   > 文字の見やすさ重視の色使いで、基本は今のまま、必要なところだけ色変える感じで、
+#   > フォントや文字の大きさは必ずそのまま固定にしてください。
+#
+#   ・色を変えるのは**言葉だけ**（行ぜんぶは染めない）。白い字幕・黒いふちはそのまま
+#   ・名前 … 物語の段落の「主人公、○○」「ヒロイン、○○」の正式名を、動画の中で**初めて出たときだけ**
+#   ・雰囲気 … 可愛い・驚き・切ないの言葉（見た目.txt）。**1つの字幕に1か所まで**
+#   ・大きさ・フォント・動きは付けない（\fs \fn \fscx \t を書かない）。色の印は折り返しの**あと**に
+#     入れるので、折り返しの位置も変わらない
+#   ・色は黒いふちの上で読める明るい色（黒との明るさの差が9倍以上）
+#   ・同じ文の字幕が2枚続くとき（絵が2枚）は、2枚目も同じ色にする（途中で色が消えない）
+IROWAKE_SHURUI = ((u"可愛い", u"色分けの可愛いの色", u"色分けの可愛いの言葉"),
+                  (u"驚き", u"色分けの驚きの色", u"色分けの驚きの言葉"),
+                  (u"切ない", u"色分けの切ないの色", u"色分けの切ないの言葉"))
+
+
+def _iro_tag(rrggbb, kitei):
+    u"""RRGGBB を字幕の中の色の印（&HBBGGRR&）に直す。"""
+    return u"&H%s&" % ass_iro(rrggbb, kitei)[4:]
+
+
+def irowake_junbi(mi, texts):
+    u"""色分けの下ごしらえ。いいえ なら None（何もしない）。"""
+    mi = mi or dict(MITAME_KITEI)
+    if (mi.get(u"字幕の色分け") or u"いいえ").strip() != u"はい":
+        return None
+    # 名前は「物語は」で始まる段落からだけ読む（hito_jisho と同じ）。字幕は段落が分かれているので、
+    # 「物語は」で始まる字幕から「。」で終わる字幕までをつなげる。ほかの段落から読むと、
+    # ニセコイの締め「主人公の親友ポジまで完備されており」を名前にしてしまう（2026-12-29）
+    monogatari, naka, buf = [], False, []
+    for t in texts:
+        if t.startswith(u"物語は"):
+            naka, buf = True, []
+        if naka:
+            buf.append(t)
+            if t.rstrip().endswith((u"。", u"！", u"？")):
+                monogatari.append(u"".join(buf))
+                naka = False
+    namae = []
+    for p in monogatari:
+        for m in HITO_PAT.finditer(p):
+            n = m.group(2)
+            if len(n) >= 2 and n not in namae and n not in HITO_DE_NAI:
+                namae.append(n)
+    kotoba = []
+    for (_na, k_iro, k_kotoba) in IROWAKE_SHURUI:
+        ws = [x.strip() for x in (mi.get(k_kotoba) or u"").split(u"|") if x.strip()]
+        if ws:
+            pat = re.compile(u"|".join(re.escape(x) for x in sorted(ws, key=len, reverse=True)))
+            kotoba.append((_iro_tag(mi.get(k_iro), u"FFFFFF"), pat))
+    return {u"kihon": _iro_tag(mi.get(u"字幕の色"), u"FFFFFF"),
+            u"namae": namae,
+            u"namae_iro": _iro_tag(mi.get(u"色分けの名前の色"), u"FFF36B"),
+            u"kotoba": kotoba, u"mita": set(), u"mae": (None, None)}
+
+
+def irowake(lines, ctx, tx):
+    u"""折り返したあとの行に、色の印を入れる。文字は1つも足さない・消さない。"""
+    if not ctx:
+        return lines
+    if ctx[u"mae"][0] == tx:
+        return list(ctx[u"mae"][1])
+    spans = []
+    for n in ctx[u"namae"]:
+        if n in ctx[u"mita"]:
+            continue
+        for i, l in enumerate(lines):
+            j = l.find(n)
+            if j >= 0:
+                spans.append((i, j, j + len(n), ctx[u"namae_iro"]))
+                ctx[u"mita"].add(n)
+                break
+    best = None
+    for (iro, pat) in ctx[u"kotoba"]:
+        for i, l in enumerate(lines):
+            m = pat.search(l)
+            if m and (best is None or (i, m.start()) < (best[0], best[1])):
+                best = (i, m.start(), m.end(), iro)
+    if best and not any(s[0] == best[0] and s[1] < best[2] and best[1] < s[2] for s in spans):
+        spans.append(best)
+    out = list(lines)
+    for i in sorted(set(s[0] for s in spans)):
+        l, pos, parts = lines[i], 0, []
+        for (_i, a, b, iro) in sorted([s for s in spans if s[0] == i], key=lambda s: s[1]):
+            if a < pos:
+                continue
+            parts.append(l[pos:a])
+            parts.append(u"{\\c%s}%s{\\c%s}" % (iro, l[a:b], ctx[u"kihon"]))
+            pos = b
+        parts.append(l[pos:])
+        out[i] = u"".join(parts)
+    ctx[u"mae"] = (tx, out)
+    return out
 
 
 def write_ass(cues, path, w, h, font, size, per_line, max_lines,
@@ -1256,12 +1362,15 @@ def write_ass(cues, path, w, h, font, size, per_line, max_lines,
                             % (ass_time(d0), ass_time(d1), w // 2,
                                oy0 - int(f2 * 0.62), f2, u"".join(l2)))
 
+    irowake_ctx = irowake_junbi(mi, [tx for (_s, _e, tx) in honbun])
     for (st, en, tx) in honbun:
         hook = st < hook_until - 0.01
         base_size = int(size * 1.35) if hook else hitotsu
         room = w - side * 2 - base_size * 0.25
         lines, fs = fit_to_box(tx, room, base_size,
                                3 if hook else max_lines, tsubushi)
+        # 色分けは折り返しのあと（折り返しの位置と文字の大きさは変わらない）
+        lines = irowake(lines, irowake_ctx, tx)
         pre = u"{\\fs%d}" % fs if fs != hitotsu else u""
         body.append(u"Dialogue: 0,%s,%s,%s,,0,0,0,,%s%s"
                     % (ass_time(st), ass_time(en),

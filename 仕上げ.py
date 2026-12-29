@@ -1047,6 +1047,17 @@ print(r.stdout.decode("utf-8", "replace").rstrip()[-2600:])
 if r.returncode != 0:
     warui.append(u"選び直しを学ぶ仕組みが、どこかで合っていません")
 
+# ── ㊲ 字幕の色分け ─────────────
+midashi(u"㊲", u"字幕の色分け（基本は白・必要な言葉だけ色・フォントと大きさと折り返しは変えない）")
+# 本人の指定（2026-12-29）「文字の見やすさ重視の色使いで、基本は今のまま、必要なところだけ色変える感じで、
+# フォントや文字の大きさは必ずそのまま固定に」。色の印を消すと「いいえ」と1文字も違わないことを見る
+r = subprocess.run([sys.executable, os.path.join(V, u"_色分けテスト.py")],
+                   cwd=V, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                   env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+print(r.stdout.decode("utf-8", "replace").rstrip()[-2600:])
+if r.returncode != 0:
+    warui.append(u"字幕の色分けが、どこかで決めごとと合っていません")
+
 # ── まとめ ──────────────────────────────────────────
 print(u"\n" + u"=" * 58)
 if warui:
